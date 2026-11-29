@@ -1,0 +1,101 @@
+#
+# bsh-dbus-wak28248.yaml -- ESPHome config to interface B/S/H/ washing machine WAK28248
+#
+# Bosch Serie 4 WAN28275NL (no Home Connect), UI board BSH 8001102547 (EPW67004).
+# Adapter: Bouni BSH-Board (ESP32-C6) on the spare 3-pin RAST 2.5 slot of the UI board.
+# Read-only (no transmitting). Entity names are Dutch; decoding notes and
+# hardware details: https://github.com/hn/bsh-home-appliances/discussions/146
+#
+# This file has been contributed by
+# (C) 2026 Sascha Hacker
+# https://github.com/SMHRambo
+#
+# (C) 2024 Hajo Noerenberg
+# https://www.noerenberg.de/
+# https://github.com/hn/bsh-home-appliances
+#
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License version 3.0 as
+# published by the Free Software Foundation.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License along
+# with this program. If not, see <http://www.gnu.org/licenses/gpl-3.0.txt>.
+#
+
+esphome:
+  name: bsh-dbus-wak28248
+  friendly_name: BSH washingmachine wak28248
+
+external_components:
+  - source: github://hn/bsh-home-appliances@master
+    components: [bshdbus]
+
+esp32:
+  board: esp32-c6-devkitc-1
+  variant: esp32c6
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+
+logger:
+  level: DEBUG
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  # Lower TX power if the bus supply sags during WLAN bursts (WT47R440 needed this):
+  # output_power: 10.5dB
+  ap:
+    ssid: "D-Bus-CWK6R200 Fallback Hotspot"
+    password: !secret wifi_ap_password
+
+captive_portal:
+
+status_led:
+  pin:
+    number: GPIO6
+    inverted: true
+
+uart:
+  - id: dbus_uart
+    rx_pin: GPIO4
+    tx_pin: GPIO5
+    baud_rate: 9600
+
+output:
+  - platform: gpio
+    pin:
+      number: GPIO7
+      inverted: true
+    id: activity_led
+
+bshdbus:
+  uart_id: dbus_uart
+  on_frame:
+    # Uncomment to log every raw frame:
+    # - logger.log:
+    #     format: "frame dest 0x%02x cmd 0x%04x: %s"
+    #     args: [dest, command, format_hex_pretty(message).c_str()]
+    # [TX] For the optional Start/Pause buttons insert the lambda from the
+    # section at the end of this file here.
+    - output.turn_on: activity_led
+    - delay: 20ms
+    - output.turn_off: activity_led
+
+time:
+  - platform: homeassistant
+    id: ha_time
